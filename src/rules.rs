@@ -29,3 +29,50 @@ pub fn should_stop(car: &Car, idx: usize, all: &[Car], green: Option<Dir>, dt: f
         idx != j && ahead && same_lane && (car.x - other.x).hypot(car.y - other.y) < (CAR_LEN + GAP) + SPEED * dt
     })
 }
+pub struct TrafficLight {
+    green: Dir,
+    timer: f64,
+    pending: bool,        // true = we decided to switch, waiting for the crossroad to empty
+    red_time: f64,        // how long all lights are red in this switch
+    pub lit: Option<Dir>, // the lane that is green now (None = all red)
+}
+
+impl TrafficLight {
+    pub fn new() -> Self {
+        Self { green: Dir::North, timer: 0.0, pending: false, red_time: 0.0, lit: Some(Dir::North) }
+    }
+
+    pub fn update(&mut self, dt: f64, cars: &[Car]) {
+        self.timer += dt;
+        let cap = max_capacity();
+        if !self.pending {
+            let green_full = queued_cars(cars, self.green) >= cap;
+            let others_waiting = DIRS.iter().any(|&d| d != self.green && queued_cars(cars, d) > 0);
+            let others_full = DIRS.iter().any(|&d| d != self.green && queued_cars(cars, d) >= cap);
+            if others_waiting
+                && self.timer >= MIN_GREEN
+                && (others_full || self.timer >= MAX_GREEN || (self.timer >= NORMAL_GREEN && !green_full))
+            {
+                self.pending = true; // the decision is kept until the switch is done (no flicker)
+            }
+        }
+
+        // 2. when the crossroad is empty (and all red was long enough), give green to the next lane
+        if self.pending {
+            self.red_time += dt;
+        }
+        if self.pending && self.red_time >= MIN_ALL_RED && !in_intersection(cars) {
+            // next full lane first, then the next lane that has cars
+            let i = DIRS.iter().position(|&d| d == self.green).unwrap();
+            let order: Vec<Dir> = (1..4).map(|k| DIRS[(i + k) % 4]).collect();
+            self.green = order.iter().copied()
+            .find(|&d| queued_cars(cars, d) > 0)
+            .unwrap_or(order[0]);
+            self.timer = 0.0;
+            self.red_time = 0.0;
+            self.pending = false;
+        }
+
+        self.lit = if self.pending { None } else { Some(self.green) };
+    }
+}
