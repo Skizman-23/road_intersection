@@ -76,3 +76,15 @@ impl TrafficLight {
         self.lit = if self.pending { None } else { Some(self.green) };
     }
 }
+
+// one step of the whole simulation
+pub fn update_world(cars: &mut Vec<Car>, light: &mut TrafficLight, dt: f64) {
+    light.update(dt, cars);
+    let snap = cars.clone();
+    for (i, car) in cars.iter_mut().enumerate() {
+        if !should_stop(car, i, &snap, light.lit, dt) {
+            car.step(dt);
+        }
+    }
+    cars.retain(|c| c.x > -30.0 && c.x < WIN_SIZE + 30.0 && c.y > -30.0 && c.y < WIN_SIZE + 30.0);
+}
