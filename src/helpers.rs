@@ -20,12 +20,13 @@ pub fn can_spawn(cars: &[Car], dir: Dir) -> bool {
 
 // distance from the car to its stop line (positive = before the line)
 pub fn to_line(car: &Car) -> f64 {
-    let stop = CENTER - LANE_W - CAR_LEN / 2.0;
+    let stop_north_west = CENTER - LANE_W - CAR_LEN / 2.0;
+    let stop_south_east = CENTER + LANE_W + CAR_LEN / 2.0;
     match car.dir {
-        Dir::North => stop - car.y,
-        Dir::South => car.y - (CENTER + LANE_W + CAR_LEN / 2.0),
-        Dir::West => stop - car.x,
-        Dir::East => car.x - (CENTER + LANE_W + CAR_LEN / 2.0),
+        Dir::North => stop_north_west - car.y,
+        Dir::South => car.y - stop_south_east,
+        Dir::West => stop_north_west - car.x,
+        Dir::East => car.x - stop_south_east,
     }
 }
 // is there any car inside the crossroad box? (turned cars count too)
