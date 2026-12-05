@@ -37,7 +37,7 @@ fn main() {
                 }
             }
         }
-
+        //update the roads if the time has passed
         if let Some(args) = event.update_args() {
             // .min(0.05) : a slow frame can not make the cars jump
             update_world(&mut cars, &mut light, args.dt.min(0.05));
@@ -77,7 +77,7 @@ fn main() {
                 } else {
                     (CAR_LEN, 20.0)
                 };
-                    
+                //(top-left corner x, top-left corner y, width, height)
                 rectangle(
                     car.route.color(),
                     [car.x - w / 2.0, car.y - h / 2.0, w, h],
