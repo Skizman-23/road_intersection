@@ -11,3 +11,13 @@ pub enum Dir { North, South, East, West }
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Route { Straight, Left, Right }
+
+impl Route {
+    pub fn color(&self) -> [f32; 4] {
+        match self {
+            Route::Straight => [0.2, 0.5, 1.0, 1.0], // Blue
+            Route::Left => [1.0, 0.85, 0.1, 1.0],    // Yellow
+            Route::Right => [0.7, 0.2, 0.9, 1.0],    // Purple
+        }
+    }
+}
