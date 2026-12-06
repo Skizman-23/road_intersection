@@ -7,6 +7,8 @@ use models::*;
 use piston_window::*;
 use rand::Rng;
 use rules::*;
+#[cfg(test)]
+mod tests;
 
 fn main() {
     let mut window: PistonWindow = WindowSettings::new("Intersection", [WIN_SIZE, WIN_SIZE])
