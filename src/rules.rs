@@ -4,8 +4,8 @@ use crate::models::*;
 pub const DIRS: [Dir; 4] = [Dir::North, Dir::East, Dir::South, Dir::West];
 
 const MIN_GREEN: f64 = 1.5; // a green is never shorter than this
-const NORMAL_GREEN: f64 = 3.0; // normal green time
-const MAX_GREEN: f64 = 8.0; // a green is never longer than this (if someone waits)
+const NORMAL_GREEN: f64 = 3.0; // green time of a lane that is not full
+const FULL_GREEN: f64 = 6.0; // green time of a FULL lane 
 const MIN_ALL_RED: f64 = 0.5; // all lights stay red at least this long between two greens
 
 pub fn should_stop(car: &Car, idx: usize, all: &[Car], green: Option<Dir>, dt: f64) -> bool {
@@ -32,6 +32,7 @@ pub fn should_stop(car: &Car, idx: usize, all: &[Car], green: Option<Dir>, dt: f
 pub struct TrafficLight {
     green: Dir,
     timer: f64,
+    green_time: f64,      // how long this green should last (decided when the green starts)
     pending: bool,        // true = we decided to switch, waiting for the crossroad to empty
     red_time: f64,        // how long all lights are red in this switch
     pub lit: Option<Dir>, // the lane that is green now (None = all red)
@@ -39,20 +40,16 @@ pub struct TrafficLight {
 
 impl TrafficLight {
     pub fn new() -> Self {
-        Self { green: Dir::North, timer: 0.0, pending: false, red_time: 0.0, lit: Some(Dir::North) }
+        Self { green: Dir::North, timer: 0.0, green_time: NORMAL_GREEN, pending: false, red_time: 0.0, lit: Some(Dir::North) }
     }
 
     pub fn update(&mut self, dt: f64, cars: &[Car]) {
         self.timer += dt;
-        let cap = max_capacity();
         if !self.pending {
-            let green_full = queued_cars(cars, self.green) >= cap;
             let others_waiting = DIRS.iter().any(|&d| d != self.green && queued_cars(cars, d) > 0);
-            let others_full = DIRS.iter().any(|&d| d != self.green && queued_cars(cars, d) >= cap);
-            if others_waiting
-                && self.timer >= MIN_GREEN
-                && (others_full || self.timer >= MAX_GREEN || (self.timer >= NORMAL_GREEN && !green_full))
-            {
+            let green_empty = queued_cars(cars, self.green) == 0;
+
+            if others_waiting && (self.timer >= self.green_time || (green_empty && self.timer >= MIN_GREEN)) {
                 self.pending = true; // the decision is kept until the switch is done (no flicker)
             }
         }
@@ -62,12 +59,14 @@ impl TrafficLight {
             self.red_time += dt;
         }
         if self.pending && self.red_time >= MIN_ALL_RED && !in_intersection(cars) {
-            // next full lane first, then the next lane that has cars
+            // next lane (in order) that has cars
             let i = DIRS.iter().position(|&d| d == self.green).unwrap();
             let order: Vec<Dir> = (1..4).map(|k| DIRS[(i + k) % 4]).collect();
             self.green = order.iter().copied()
-            .find(|&d| queued_cars(cars, d) > 0)
-            .unwrap_or(order[0]);
+                .find(|&d| queued_cars(cars, d) > 0)
+                .unwrap_or(order[0]);
+            // a FULL lane gets a longer green than a lane with only a few cars
+            self.green_time = if queued_cars(cars, self.green) >= max_capacity() { FULL_GREEN } else { NORMAL_GREEN };
             self.timer = 0.0;
             self.red_time = 0.0;
             self.pending = false;
